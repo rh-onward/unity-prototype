@@ -1,0 +1,886 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Unity Advisory · Voice Call Prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --cream: #F5F2EB;
+    --paper: #FCFBF6;
+    --ink: #13130E;
+    --ink50: #84847C;
+    --ink10: #E8E7E0;
+    --forest: #183A2E;
+    --forest10: #E8EDEA;
+    --forest20: #C5D4CC;
+    --clover: #3E8E5B;
+    --rose: #9C5566;
+    --amber: #9E7425;
+  }
+
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--cream);
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.7;
+    min-height: 100vh;
+  }
+
+  /* ── TOP BAR ── */
+  .topbar {
+    background: var(--forest);
+    padding: 0 40px;
+    height: 52px;
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; z-index: 100;
+  }
+  .topbar-brand { font-size: 13px; font-weight: 500; color: var(--cream); letter-spacing: 0.03em; }
+  .topbar-meta { font-size: 11px; color: rgba(245,242,235,0.45); font-family: 'DM Mono', monospace; }
+
+  /* ── PAGE WRAPPER ── */
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 56px 40px 80px;
+  }
+
+  /* ── HEADER ── */
+  .page-eyebrow {
+    font-size: 11px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--clover); margin-bottom: 12px;
+    font-family: 'DM Mono', monospace;
+  }
+  .page-title {
+    font-size: 32px; font-weight: 500; line-height: 1.2;
+    color: var(--forest); margin-bottom: 12px;
+  }
+  .page-desc {
+    font-size: 14px; color: var(--ink50); max-width: 600px; line-height: 1.65;
+    margin-bottom: 40px;
+  }
+
+  /* ── STEP INDICATOR ── */
+  .steps {
+    display: flex; border: 1px solid var(--ink10);
+    border-radius: 2px; overflow: hidden;
+    margin-bottom: 28px; background: var(--paper);
+  }
+  .step {
+    flex: 1; padding: 11px 14px;
+    font-size: 11px; text-align: center; cursor: pointer;
+    border-right: 1px solid var(--ink10);
+    color: var(--ink50); font-family: 'DM Mono', monospace;
+    letter-spacing: 0.03em; transition: all 0.2s;
+    background: none; border-top: none; border-bottom: none;
+    font-weight: 400;
+  }
+  .step:last-child { border-right: none; }
+  .step.active { background: var(--forest); color: var(--cream); }
+  .step.done { background: var(--forest10); color: var(--forest); }
+  .step:hover:not(.active):not(.done) { background: var(--cream); }
+
+  /* ── BROWSER CHROME + SHELL ── */
+  .browser {
+    border: 1px solid var(--ink10); border-radius: 4px; overflow: hidden;
+    box-shadow: 0 6px 32px rgba(19,19,14,0.10);
+    margin-bottom: 20px;
+  }
+  .browser-bar {
+    background: #2a2a27; height: 38px;
+    display: flex; align-items: center; padding: 0 14px; gap: 8px;
+  }
+  .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .url-pill {
+    flex: 1; margin: 0 32px;
+    background: rgba(255,255,255,0.08); border-radius: 20px;
+    height: 22px; padding: 0 12px;
+    display: flex; align-items: center;
+    font-size: 11px; color: rgba(255,255,255,0.35);
+    font-family: 'DM Mono', monospace;
+    transition: all 0.3s;
+  }
+
+  /* ── SCREEN CONTAINERS ── */
+  .screen { display: none; min-height: 560px; }
+  .screen.show { display: flex; }
+
+  /* shared grid for chat-mode screens */
+  .layout-chat {
+    display: grid;
+    grid-template-columns: 210px 1fr 210px;
+    width: 100%;
+  }
+  /* voice screens fill full width */
+  .layout-voice {
+    flex-direction: column;
+    background: var(--forest);
+    width: 100%;
+  }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    background: var(--forest);
+    padding: 22px 18px;
+    display: flex; flex-direction: column;
+    flex-shrink: 0;
+  }
+  .sb-logo { font-size: 12px; font-weight: 500; color: var(--cream); margin-bottom: 24px; }
+  .sb-nav { display: flex; flex-direction: column; gap: 2px; }
+  .sb-item {
+    font-size: 12px; color: rgba(245,242,235,0.45);
+    padding: 8px 10px; border-radius: 2px; cursor: default;
+  }
+  .sb-item.on { background: rgba(245,242,235,0.1); color: var(--cream); }
+  .sb-badge {
+    font-family: 'DM Mono', monospace; font-size: 10px;
+    color: var(--clover); margin-left: 6px;
+  }
+  .sb-footer {
+    margin-top: auto; border-top: 1px solid rgba(245,242,235,0.1);
+    padding-top: 16px;
+  }
+  .sb-footer-label {
+    font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+    color: rgba(245,242,235,0.35); margin-bottom: 8px;
+    font-family: 'DM Mono', monospace;
+  }
+  .sb-footer-name { font-size: 13px; font-weight: 500; color: var(--cream); }
+  .sb-footer-role { font-size: 11px; color: rgba(245,242,235,0.45); margin-top: 2px; }
+
+  /* ── CHAT MAIN ── */
+  .chat-main {
+    display: flex; flex-direction: column;
+    border-left: 1px solid var(--ink10);
+    border-right: 1px solid var(--ink10);
+    background: var(--cream);
+  }
+  .chat-hdr {
+    padding: 14px 20px; border-bottom: 1px solid var(--ink10);
+    display: flex; align-items: center; justify-content: space-between;
+    background: var(--paper);
+  }
+  .chat-hdr-title { font-size: 13px; font-weight: 600; color: var(--ink); }
+  .chat-hdr-sub { font-size: 11px; color: var(--ink50); margin-top: 2px; }
+
+  .voice-btn {
+    background: var(--forest); color: var(--cream);
+    border: none; border-radius: 2px; padding: 9px 14px;
+    font-size: 12px; font-weight: 500; cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    display: flex; align-items: center; gap: 6px;
+    transition: background 0.15s;
+  }
+  .voice-btn:hover { background: #1f4d3e; }
+
+  .messages {
+    flex: 1; padding: 18px 20px;
+    display: flex; flex-direction: column; gap: 14px;
+    overflow-y: auto; background: var(--cream);
+  }
+  .msg { display: flex; flex-direction: column; gap: 4px; }
+  .msg.from-ai .bubble {
+    background: var(--paper); border: 1px solid var(--ink10);
+    border-radius: 2px 12px 12px 12px;
+    padding: 11px 15px; font-size: 13px; color: var(--ink);
+    max-width: 400px; line-height: 1.55;
+  }
+  .msg.from-user { align-items: flex-end; }
+  .msg.from-user .bubble {
+    background: var(--forest); color: var(--cream);
+    border-radius: 12px 2px 12px 12px;
+    padding: 11px 15px; font-size: 13px;
+    max-width: 360px; line-height: 1.55;
+  }
+  .msg-label {
+    font-size: 10px; color: var(--ink50);
+    font-family: 'DM Mono', monospace; padding: 0 4px;
+  }
+  .msg.from-user .msg-label { text-align: right; }
+
+  .chat-input-row {
+    padding: 13px 20px; border-top: 1px solid var(--ink10);
+    display: flex; gap: 8px; background: var(--paper);
+  }
+  .chat-input {
+    flex: 1; border: 1px solid var(--ink10); border-radius: 2px;
+    padding: 9px 12px; font-size: 13px; font-family: 'DM Sans', sans-serif;
+    background: var(--cream); color: var(--ink); resize: none; height: 40px;
+  }
+  .icon-btn {
+    border: 1px solid var(--ink10); border-radius: 2px;
+    width: 40px; height: 40px; background: none; cursor: pointer;
+    font-size: 14px; color: var(--ink50); display: flex;
+    align-items: center; justify-content: center;
+  }
+  .send-btn {
+    background: var(--forest); color: var(--cream);
+    border: none; border-radius: 2px;
+    width: 40px; height: 40px; cursor: pointer;
+    font-size: 17px; display: flex; align-items: center; justify-content: center;
+  }
+
+  /* ── COVERAGE PANEL ── */
+  .coverage {
+    padding: 20px 16px; background: var(--paper);
+    display: flex; flex-direction: column; gap: 0;
+  }
+  .cov-label {
+    font-size: 10px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase;
+    color: var(--ink50); margin-bottom: 14px; font-family: 'DM Mono', monospace;
+  }
+  .cov-item { margin-bottom: 10px; }
+  .cov-row {
+    font-size: 12px; color: var(--ink); margin-bottom: 4px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .cov-bar { height: 3px; background: var(--ink10); border-radius: 2px; overflow: hidden; }
+  .cov-fill {
+    height: 100%; border-radius: 2px;
+    transition: width 0.6s cubic-bezier(.4,0,.2,1);
+  }
+  .fill-g { background: var(--clover); }
+  .fill-a { background: var(--amber); }
+  .cov-note { margin-top: auto; padding-top: 16px; border-top: 1px solid var(--ink10); font-size: 11px; color: var(--ink50); line-height: 1.5; }
+
+  /* ── VOICE SCREENS ── */
+  .v-header {
+    padding: 16px 28px; display: flex; align-items: center; justify-content: space-between;
+    border-bottom: 1px solid rgba(245,242,235,0.12);
+  }
+  .v-title { font-size: 13px; font-weight: 500; color: var(--cream); }
+  .v-timer { font-family: 'DM Mono', monospace; font-size: 13px; color: rgba(245,242,235,0.5); }
+
+  .v-body { flex: 1; display: grid; grid-template-columns: 1fr 310px; }
+
+  .v-center {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 36px 32px;
+  }
+
+  /* orb */
+  .orb {
+    width: 80px; height: 80px; border-radius: 50%;
+    background: rgba(62,142,91,0.18); border: 2px solid var(--clover);
+    display: flex; align-items: center; justify-content: center;
+    margin-bottom: 18px; position: relative; flex-shrink: 0;
+  }
+  .orb.speaking {
+    animation: orb-pulse 1.8s ease-in-out infinite;
+  }
+  .orb.muted { opacity: 0.4; animation: none; }
+  @keyframes orb-pulse {
+    0%,100% { box-shadow: 0 0 0 0 rgba(62,142,91,0.3); }
+    50% { box-shadow: 0 0 0 18px rgba(62,142,91,0); }
+  }
+  .orb-icon { font-size: 26px; }
+
+  .v-status { font-size: 12px; color: rgba(245,242,235,0.55); margin-bottom: 14px; }
+  .v-question {
+    font-size: 17px; font-weight: 500; color: var(--cream);
+    text-align: center; max-width: 360px; line-height: 1.5;
+    margin-bottom: 28px; transition: opacity 0.3s;
+  }
+
+  /* inline type */
+  .inline-wrap { display: flex; flex-direction: column; align-items: center; gap: 7px; width: 100%; max-width: 380px; }
+  .inline-label { font-size: 10px; color: rgba(245,242,235,0.35); font-family: 'DM Mono', monospace; letter-spacing: 0.07em; text-transform: uppercase; }
+  .inline-row { display: flex; gap: 8px; width: 100%; }
+  .inline-input {
+    flex: 1; border: 1px solid rgba(245,242,235,0.2); border-radius: 2px;
+    padding: 10px 13px; font-size: 13px; background: rgba(245,242,235,0.05);
+    color: var(--cream); font-family: 'DM Sans', sans-serif;
+    outline: none; transition: border-color 0.15s;
+  }
+  .inline-input:focus { border-color: rgba(245,242,235,0.4); }
+  .inline-input::placeholder { color: rgba(245,242,235,0.28); }
+  .inline-send {
+    background: var(--clover); color: var(--paper);
+    border: none; border-radius: 2px; width: 40px; height: 40px;
+    cursor: pointer; font-size: 17px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s;
+  }
+  .inline-send:hover { background: #347a4e; }
+
+  /* transcript */
+  .v-transcript {
+    border-left: 1px solid rgba(245,242,235,0.1);
+    padding: 20px 20px; display: flex; flex-direction: column;
+    overflow: hidden;
+  }
+  .ts-label {
+    font-size: 10px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase;
+    color: rgba(245,242,235,0.3); margin-bottom: 14px;
+    font-family: 'DM Mono', monospace;
+  }
+  .ts-scroll {
+    flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+    max-height: 360px;
+    scrollbar-width: thin; scrollbar-color: rgba(245,242,235,0.1) transparent;
+  }
+  .tl { }
+  .tl-who { font-size: 10px; color: rgba(245,242,235,0.32); margin-bottom: 3px; font-family: 'DM Mono', monospace; }
+  .tl-text { font-size: 12px; color: rgba(245,242,235,0.72); line-height: 1.55; }
+  .tl.dim .tl-text { color: rgba(245,242,235,0.38); }
+  .tl.new { animation: tl-in 0.3s ease; }
+  @keyframes tl-in { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:translateY(0); } }
+
+  /* file zone */
+  .file-zone {
+    margin: 12px 28px; border: 1.5px dashed rgba(245,242,235,0.22);
+    border-radius: 2px; padding: 14px 18px; cursor: pointer;
+    display: flex; align-items: center; gap: 12px;
+    transition: all 0.2s;
+  }
+  .file-zone:hover { border-color: var(--clover); background: rgba(62,142,91,0.08); }
+  .fz-icon { font-size: 18px; }
+  .fz-text { font-size: 12px; color: rgba(245,242,235,0.45); line-height: 1.4; }
+  .fz-text strong { color: rgba(245,242,235,0.78); font-weight: 500; }
+
+  .file-pill {
+    margin: 0 28px 12px;
+    background: rgba(62,142,91,0.14); border: 1px solid rgba(62,142,91,0.3);
+    border-radius: 2px; padding: 10px 14px;
+    display: flex; align-items: center; gap: 10px;
+    animation: tl-in 0.3s ease;
+  }
+  .fp-name { font-size: 12px; color: var(--clover); flex: 1; }
+  .fp-size { font-size: 10px; color: rgba(245,242,235,0.32); font-family: 'DM Mono', monospace; }
+  .fp-note { font-size: 10px; color: rgba(245,242,235,0.3); text-align: center; margin: 0 28px 16px; font-family: 'DM Mono', monospace; }
+
+  /* voice controls */
+  .v-controls {
+    padding: 14px 28px; border-top: 1px solid rgba(245,242,235,0.1);
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+    flex-wrap: wrap;
+  }
+  .vc { border: 1px solid rgba(245,242,235,0.18); border-radius: 2px; padding: 9px 18px; font-size: 12px; color: rgba(245,242,235,0.65); background: none; cursor: pointer; font-family: 'DM Sans', sans-serif; transition: all 0.15s; }
+  .vc:hover { border-color: rgba(245,242,235,0.4); color: var(--cream); }
+  .vc.end { background: rgba(156,85,102,0.18); border-color: rgba(156,85,102,0.45); }
+  .vc.end:hover { background: rgba(156,85,102,0.32); border-color: var(--rose); color: var(--cream); }
+
+  /* post-call badge */
+  .voice-sep {
+    text-align: center; padding: 10px 0;
+    border-top: 1px solid var(--ink10); border-bottom: 1px solid var(--ink10);
+    margin: 4px 0;
+  }
+  .voice-sep span { font-size: 11px; color: var(--clover); font-family: 'DM Mono', monospace; }
+  .typed-badge { font-size: 10px; color: rgba(245,242,235,0.45); margin-left: 8px; }
+
+  /* ── CONTROLS BAR ── */
+  .controls-bar {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin-bottom: 20px;
+  }
+  .cb-btn {
+    background: var(--paper); border: 1px solid var(--ink10); border-radius: 2px;
+    padding: 10px 20px; font-size: 13px; font-weight: 500;
+    cursor: pointer; font-family: 'DM Sans', sans-serif; color: var(--ink);
+    transition: all 0.15s;
+  }
+  .cb-btn:hover { border-color: var(--forest); color: var(--forest); }
+  .cb-btn.primary { background: var(--forest); color: var(--cream); border-color: var(--forest); }
+  .cb-btn.primary:hover { background: #1f4d3e; }
+  .cb-divider { width: 1px; height: 28px; background: var(--ink10); }
+  .cb-label { font-size: 12px; color: var(--ink50); }
+
+  /* ── STATE NOTE ── */
+  .state-note {
+    background: var(--paper); border: 1px solid var(--ink10); border-radius: 2px;
+    padding: 14px 20px; margin-bottom: 32px;
+    display: flex; gap: 12px; align-items: flex-start;
+    font-size: 13px; color: var(--ink50);
+  }
+  .state-note strong { color: var(--ink); }
+
+  /* ── DESIGN NOTES ── */
+  .design-notes {
+    background: var(--paper); border: 1px solid var(--ink10); border-radius: 2px;
+    padding: 28px 32px;
+  }
+  .dn-title { font-size: 16px; font-weight: 600; color: var(--forest); margin-bottom: 20px; }
+  .dn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .dn-item {}
+  .dn-item h5 { font-size: 13px; font-weight: 600; color: var(--ink); margin-bottom: 6px; }
+  .dn-item p { font-size: 13px; color: var(--ink50); line-height: 1.6; }
+
+  /* ── FOOTER ── */
+  .footer {
+    margin-top: 56px; padding-top: 28px; border-top: 1px solid var(--ink10);
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 12px; color: var(--ink50);
+  }
+  .footer strong { color: var(--ink); font-weight: 500; }
+
+  @media (max-width: 780px) {
+    .layout-chat { grid-template-columns: 1fr; }
+    .sidebar, .coverage { display: none; }
+    .v-body { grid-template-columns: 1fr; }
+    .v-transcript { display: none; }
+    .dn-grid { grid-template-columns: 1fr; }
+    .page { padding: 40px 20px 60px; }
+    .topbar { padding: 0 20px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<header class="topbar">
+  <span class="topbar-brand">Unity Advisory · Voice Call Prototype</span>
+  <span class="topbar-meta">Deliverable 04 · UX Case Study · May 2026</span>
+</header>
+
+<div class="page">
+
+  <!-- HEADER -->
+  <div class="page-eyebrow">Interactive Prototype · Deliverable 04</div>
+  <h1 class="page-title">The active voice call surface</h1>
+  <p class="page-desc">Follow the five steps to experience the complete voice call interaction — from starting a call in chat, through mid-call text input and file attachment, to ending the call and returning seamlessly to the conversation thread.</p>
+
+  <!-- STEP INDICATOR -->
+  <div class="steps" id="steps">
+    <button class="step active" onclick="go(1)">1 · Chat</button>
+    <button class="step" onclick="go(2)">2 · Call starts</button>
+    <button class="step" onclick="go(3)">3 · Type mid-call</button>
+    <button class="step" onclick="go(4)">4 · Attach file</button>
+    <button class="step" onclick="go(5)">5 · End call</button>
+  </div>
+
+  <!-- BROWSER SHELL -->
+  <div class="browser">
+    <div class="browser-bar">
+      <div class="dot" style="background:#FF6057;"></div>
+      <div class="dot" style="background:#FFBD2E;"></div>
+      <div class="dot" style="background:#27C93F;"></div>
+      <div class="url-pill" id="url-bar">app.unity-advisory.com/engage/rdec-2024/conversation</div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         SCREEN 1 · CHAT (pre-call)
+    ══════════════════════════════════════ -->
+    <div class="screen layout-chat" id="s1" style="display:grid;">
+      <div class="sidebar">
+        <div class="sb-logo">Unity Advisory</div>
+        <div class="sb-nav">
+          <div class="sb-item">Overview</div>
+          <div class="sb-item on">Conversation</div>
+          <div class="sb-item">Documents</div>
+        </div>
+        <div class="sb-footer">
+          <div class="sb-footer-label">Your advisor</div>
+          <div class="sb-footer-name">Sarah Chen</div>
+          <div class="sb-footer-role">Tax Specialist</div>
+        </div>
+      </div>
+      <div class="chat-main">
+        <div class="chat-hdr">
+          <div>
+            <div class="chat-hdr-title">Technical challenges &amp; approach</div>
+            <div class="chat-hdr-sub">Session in progress · 23 min</div>
+          </div>
+          <button class="voice-btn" onclick="go(2)">🎙 Start voice call</button>
+        </div>
+        <div class="messages">
+          <div class="msg from-ai">
+            <div class="msg-label">AI · 14:02</div>
+            <div class="bubble">Thanks for explaining the simulation pipeline. Was this a problem where existing commercial software could have been adapted, or did you genuinely need to build something from scratch?</div>
+          </div>
+          <div class="msg from-user">
+            <div class="bubble">Definitely from scratch. We looked at three commercial packages and none of them could handle the non-linear boundary conditions. It took about four months just to validate the approach would even work.</div>
+            <div class="msg-label">You · 14:04</div>
+          </div>
+          <div class="msg from-ai">
+            <div class="msg-label">AI · 14:04</div>
+            <div class="bubble">That four-month validation period is significant. Can you say a bit more about what "validating the approach" involved?</div>
+          </div>
+          <div class="msg from-user">
+            <div class="bubble">We were running experiments in parallel — two engineers trying different numerical solvers. Most failed.</div>
+            <div class="msg-label">You · 14:07</div>
+          </div>
+          <div class="msg from-ai">
+            <div class="msg-label">AI · 14:08</div>
+            <div class="bubble">That context is useful. I want to get a better picture of team size — it might be easier to just talk through it. Want to switch to voice for this next part?</div>
+          </div>
+        </div>
+        <div class="chat-input-row">
+          <button class="icon-btn">📎</button>
+          <textarea class="chat-input" placeholder="Reply, or click 'Start voice call' above to switch to voice…"></textarea>
+          <button class="send-btn">↑</button>
+        </div>
+      </div>
+      <div class="coverage">
+        <div class="cov-label">Topic coverage</div>
+        <div class="cov-item">
+          <div class="cov-row"><span>Project scope</span><span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--clover);">✓</span></div>
+          <div class="cov-bar"><div class="cov-fill fill-g" id="c1-1" style="width:88%;"></div></div>
+        </div>
+        <div class="cov-item">
+          <div class="cov-row"><span>Technical challenges</span><span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--amber);">~</span></div>
+          <div class="cov-bar"><div class="cov-fill fill-a" id="c1-2" style="width:55%;"></div></div>
+        </div>
+        <div class="cov-item">
+          <div class="cov-row"><span>Team &amp; time</span></div>
+          <div class="cov-bar"><div class="cov-fill fill-g" id="c1-3" style="width:20%;"></div></div>
+        </div>
+        <div class="cov-item">
+          <div class="cov-row"><span>Subcontractors</span></div>
+          <div class="cov-bar"><div class="cov-fill fill-g" style="width:0%;"></div></div>
+        </div>
+        <div class="cov-item">
+          <div class="cov-row"><span>Software &amp; tools</span></div>
+          <div class="cov-bar"><div class="cov-fill fill-g" style="width:28%;"></div></div>
+        </div>
+        <div class="cov-note">3 of 8 topics covered</div>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         SCREEN 2 · VOICE ACTIVE
+    ══════════════════════════════════════ -->
+    <div class="screen layout-voice" id="s2">
+      <div class="v-header">
+        <div class="v-title">Voice session · Technical challenges &amp; approach</div>
+        <div class="v-timer" id="timer">00:00</div>
+      </div>
+      <div class="v-body" style="flex:1;">
+        <div class="v-center">
+          <div class="orb speaking" id="orb"><div class="orb-icon">🎙</div></div>
+          <div class="v-status" id="v-status">AI is speaking…</div>
+          <div class="v-question" id="v-question">"How many engineers were involved at peak, and approximately what proportion of their time was on this project during validation?"</div>
+          <div class="inline-wrap">
+            <div class="inline-label">Prefer to type this answer?</div>
+            <div class="inline-row">
+              <input class="inline-input" id="inline-in" placeholder="Type your response here instead…">
+              <button class="inline-send" onclick="go(3)">↑</button>
+            </div>
+          </div>
+        </div>
+        <div class="v-transcript">
+          <div class="ts-label">Live transcript</div>
+          <div class="ts-scroll" id="ts2">
+            <div class="tl">
+              <div class="tl-who">AI · 14:08</div>
+              <div class="tl-text">It might be easier to just talk through the team side. I'll ask you a couple of questions out loud.</div>
+            </div>
+            <div class="tl">
+              <div class="tl-who">You · 14:08</div>
+              <div class="tl-text">Sure, let's do voice.</div>
+            </div>
+            <div class="tl dim">
+              <div class="tl-who">AI · 14:09 · speaking now…</div>
+              <div class="tl-text">How many engineers were involved at peak, and approximately what proportion of their time was on this project during validation?</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="v-controls">
+        <button class="vc" onclick="go(3)">⌨ Type this answer</button>
+        <button class="vc" onclick="go(4)">📎 Attach file</button>
+        <button class="vc end" onclick="go(5)">End call</button>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         SCREEN 3 · MID-CALL TEXT INPUT
+    ══════════════════════════════════════ -->
+    <div class="screen layout-voice" id="s3">
+      <div class="v-header">
+        <div class="v-title">Voice session · <span style="color:rgba(245,242,235,0.45);">typing response</span></div>
+        <div class="v-timer">01:23</div>
+      </div>
+      <div class="v-body" style="flex:1;">
+        <div class="v-center">
+          <div class="orb muted"><div class="orb-icon">🎙</div></div>
+          <div class="v-status" style="color:rgba(245,242,235,0.38);">Call paused while you type</div>
+          <div class="v-question" style="opacity:0.45;">"How many engineers were involved at peak?"</div>
+          <div class="inline-wrap" style="margin-top:24px;">
+            <div class="inline-label" style="color:rgba(245,242,235,0.6);">Your response — call resumes when you send</div>
+            <div class="inline-row">
+              <input class="inline-input" id="typed-val" value="Peak was 4 engineers — around 60–70% of their time for the first 3 months" style="border-color:rgba(245,242,235,0.38);">
+              <button class="inline-send" onclick="go(4)">↑</button>
+            </div>
+            <div style="font-size:11px;color:rgba(245,242,235,0.28);margin-top:5px;">Appears in transcript · AI responds via voice</div>
+          </div>
+        </div>
+        <div class="v-transcript">
+          <div class="ts-label">Live transcript</div>
+          <div class="ts-scroll">
+            <div class="tl">
+              <div class="tl-who">AI · 14:09</div>
+              <div class="tl-text">How many engineers were involved at peak, and approximately what proportion of their time was on this project during validation?</div>
+            </div>
+            <div class="tl" style="background:rgba(245,242,235,0.04);border-radius:2px;padding:8px 10px;border-left:2px solid rgba(245,242,235,0.15);">
+              <div class="tl-who" style="color:rgba(245,242,235,0.45);">You · typing…</div>
+              <div class="tl-text" style="color:rgba(245,242,235,0.88);">Peak was 4 engineers — around 60–70% of their time for the first 3 months</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="v-controls">
+        <button class="vc" onclick="go(4)">Send &amp; resume call →</button>
+        <button class="vc" onclick="go(4)">📎 Attach file</button>
+        <button class="vc end" onclick="go(5)">End call</button>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         SCREEN 4 · FILE ATTACHMENT
+    ══════════════════════════════════════ -->
+    <div class="screen layout-voice" id="s4">
+      <div class="v-header">
+        <div class="v-title">Voice session · attaching document</div>
+        <div class="v-timer">02:41</div>
+      </div>
+      <div class="v-body" style="flex:1;">
+        <div class="v-center">
+          <div class="orb speaking"><div class="orb-icon">🎙</div></div>
+          <div class="v-status">AI is listening…</div>
+          <div class="v-question">"If you have any documentation from that validation phase — even internal notes — that would be very helpful."</div>
+          <div id="file-zone-wrap" style="margin-top:24px;width:100%;max-width:380px;">
+            <div class="file-zone" id="fzone" onclick="attachFile()">
+              <div class="fz-icon">📎</div>
+              <div class="fz-text"><strong>Attach a file</strong><br>Click to attach — stays linked to this moment in the transcript</div>
+            </div>
+          </div>
+          <div id="file-attached" style="display:none;width:100%;max-width:380px;margin-top:12px;">
+            <div class="file-pill">
+              <span style="font-size:18px;">📄</span>
+              <span class="fp-name">validation-protocols-v3.pdf</span>
+              <span class="fp-size">2.1 MB</span>
+            </div>
+            <div class="fp-note">Linked to conversation · visible in Documents panel</div>
+          </div>
+        </div>
+        <div class="v-transcript">
+          <div class="ts-label">Live transcript</div>
+          <div class="ts-scroll" id="ts4">
+            <div class="tl">
+              <div class="tl-who">AI · 14:10</div>
+              <div class="tl-text">That's very helpful — 4 engineers at 60–70% for 3 months is substantial and will count well here.</div>
+            </div>
+            <div class="tl">
+              <div class="tl-who">You · 14:10 · typed</div>
+              <div class="tl-text">Peak was 4 engineers — around 60–70% of their time for the first 3 months</div>
+            </div>
+            <div class="tl dim">
+              <div class="tl-who">AI · 14:11 · speaking now…</div>
+              <div class="tl-text">If you have any documentation from that validation phase — even internal notes — that would be very helpful.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="v-controls">
+        <button class="vc" onclick="attachFile()">📎 Attach file</button>
+        <button class="vc end" onclick="go(5)">End call</button>
+      </div>
+    </div>
+
+    <!-- ══════════════════════════════════════
+         SCREEN 5 · POST-CALL / BACK TO CHAT
+    ══════════════════════════════════════ -->
+    <div class="screen layout-chat" id="s5">
+      <div class="sidebar">
+        <div class="sb-logo">Unity Advisory</div>
+        <div class="sb-nav">
+          <div class="sb-item">Overview</div>
+          <div class="sb-item on">Conversation</div>
+          <div class="sb-item">Documents <span class="sb-badge">4</span></div>
+        </div>
+        <div class="sb-footer">
+          <div class="sb-footer-label">Your advisor</div>
+          <div class="sb-footer-name">Sarah Chen</div>
+          <div class="sb-footer-role">Tax Specialist</div>
+        </div>
+      </div>
+      <div class="chat-main">
+        <div class="chat-hdr">
+          <div>
+            <div class="chat-hdr-title">Technical challenges &amp; approach</div>
+            <div class="chat-hdr-sub" style="color:var(--clover);">Voice session ended · transcript added below</div>
+          </div>
+          <button class="voice-btn" onclick="go(2)">🎙 Resume call</button>
+        </div>
+        <div class="messages">
+          <div style="text-align:center;padding:8px 0;border-bottom:1px solid var(--ink10);margin-bottom:4px;">
+            <span style="font-size:11px;color:var(--ink50);font-family:'DM Mono',monospace;">— Earlier in conversation —</span>
+          </div>
+          <div class="msg from-user">
+            <div class="bubble">We were running experiments in parallel — two engineers trying different numerical solvers. Most failed.</div>
+            <div class="msg-label">You · 14:07</div>
+          </div>
+          <div class="voice-sep">
+            <span>— Voice session · 2m 41s · transcript —</span>
+          </div>
+          <div class="msg from-ai">
+            <div class="msg-label">AI · 14:09 · voice</div>
+            <div class="bubble">How many engineers were involved at peak, and approximately what proportion of their time was on this project during validation?</div>
+          </div>
+          <div class="msg from-user">
+            <div class="bubble">Peak was 4 engineers — around 60–70% of their time for the first 3 months <span class="typed-badge">⌨ typed</span></div>
+            <div class="msg-label">You · 14:10 · typed during voice</div>
+          </div>
+          <div class="msg from-user">
+            <div class="bubble">📎 <span style="color:var(--clover);">validation-protocols-v3.pdf</span> <span style="font-size:11px;color:rgba(245,242,235,0.5);">2.1 MB</span></div>
+            <div class="msg-label">You · 14:11 · attached during voice</div>
+          </div>
+          <div style="text-align:center;padding:8px 0;border-top:1px solid var(--ink10);margin-top:4px;">
+            <span style="font-size:11px;color:var(--ink50);font-family:'DM Mono',monospace;">— Resumed chat —</span>
+          </div>
+          <div class="msg from-ai">
+            <div class="msg-label">AI · 14:12</div>
+            <div class="bubble">Great — that document and the team size figures complete the picture on validation. Moving on: were any of those engineers subcontractors, or all direct employees?</div>
+          </div>
+        </div>
+        <div class="chat-input-row">
+          <button class="icon-btn">📎</button>
+          <textarea class="chat-input" placeholder="Continue the conversation…"></textarea>
+          <button class="send-btn">↑</button>
+        </div>
+      </div>
+      <div class="coverage">
+        <div class="cov-label">Topic coverage</div>
+        <div class="cov-item">
+          <div class="cov-row"><span>Project scope</span><span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--clover);">✓</span></div>
+          <div class="cov-bar"><div class="cov-fill fill-g" style="width:88%;"></div></div>
+        </div>
+        <div class="cov-item">
+          <div class="cov-row"><span>Technical challenges</span><span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--clover);">✓</span></div>
+          <div class="cov-bar"><div class="cov-fill fill-g" style="width:80%;"></div></div>
+        </div>
+        <div class="cov-item">
+          <div class="cov-row"><span>Team &amp; time</span><span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--clover);">✓</span></div>
+          <div class="cov-bar"><div class="cov-fill fill-g" style="width:78%;"></div></div>
+        </div>
+        <div class="cov-item">
+          <div class="cov-row"><span>Subcontractors</span><span style="font-family:'DM Mono',monospace;font-size:10px;color:var(--amber);">?</span></div>
+          <div class="cov-bar"><div class="cov-fill fill-g" style="width:0%;"></div></div>
+        </div>
+        <div class="cov-item">
+          <div class="cov-row"><span>Software &amp; tools</span></div>
+          <div class="cov-bar"><div class="cov-fill fill-g" style="width:28%;"></div></div>
+        </div>
+        <div class="cov-note">4 of 8 topics covered · voice added 2 new</div>
+      </div>
+    </div>
+
+  </div><!-- /browser -->
+
+  <!-- CONTROLS BAR -->
+  <div class="controls-bar">
+    <button class="cb-btn primary" onclick="next()">Next step →</button>
+    <button class="cb-btn" onclick="prev()">← Back</button>
+    <div class="cb-divider"></div>
+    <span class="cb-label" id="step-label">Step 1 of 5 · Chat state — click "Start voice call" or use Next step</span>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    <span><strong>Unity Advisory · UX Case Study</strong> · Voice Call Prototype · Deliverable 04 of 04</span>
+    <span>Staff / Principal grade · May 2026</span>
+  </div>
+
+</div><!-- /page -->
+
+<script>
+  let cur = 1;
+  let tick = null;
+  let secs = 0;
+  let fileAttached = false;
+
+  const urls = [
+    'app.unity-advisory.com/engage/rdec-2024/conversation',
+    'app.unity-advisory.com/engage/rdec-2024/voice',
+    'app.unity-advisory.com/engage/rdec-2024/voice',
+    'app.unity-advisory.com/engage/rdec-2024/voice',
+    'app.unity-advisory.com/engage/rdec-2024/conversation',
+  ];
+
+  const notes = [
+    '<strong>What to notice:</strong> The "Start voice call" button sits in the chat header — secondary to the conversation, never a primary CTA. Topic coverage updates silently in the right panel without interrupting the flow.',
+    '<strong>What to notice:</strong> The current AI question is displayed prominently so the client always knows what they\'re being asked. The inline text input is always visible — typing without ending the call is a first-class interaction, not a workaround.',
+    '<strong>What to notice:</strong> The orb dims to show the AI is waiting. The typed answer appears in the live transcript in real time. When you send, the call resumes — seamlessly, no mode-switch friction.',
+    '<strong>What to notice:</strong> File attachment during a live call with no modals. The file is linked to this exact moment in the transcript and visible in the Documents panel immediately — not just on session close.',
+    '<strong>What to notice:</strong> The voice transcript is woven back into the chat thread — same surface, same thread, temporal dividers making the sessions legible. Coverage updated from 3 to 4 topics. The AI continues naturally.',
+  ];
+
+  const labels = [
+    'Step 1 of 5 · Chat state — click "Start voice call" or use Next step →',
+    'Step 2 of 5 · Voice call active — live transcript appearing on the right',
+    'Step 3 of 5 · Mid-call text input — type a precise answer without ending the call',
+    'Step 4 of 5 · File attachment during a live call — click to attach',
+    'Step 5 of 5 · Call ended — transcript woven back into the chat thread',
+  ];
+
+  function go(n) {
+    // hide all
+    for (let i = 1; i <= 5; i++) {
+      const s = document.getElementById('s' + i);
+      s.style.display = 'none';
+      s.className = s.className.replace(' show', '');
+    }
+
+    // show target
+    const target = document.getElementById('s' + n);
+    if (n === 1 || n === 5) {
+      target.style.display = 'grid';
+    } else {
+      target.style.display = 'flex';
+    }
+
+    // steps
+    const btns = document.querySelectorAll('.step');
+    btns.forEach((b, i) => {
+      b.className = 'step';
+      if (i + 1 < n) b.classList.add('done');
+      else if (i + 1 === n) b.classList.add('active');
+    });
+
+    // url
+    document.getElementById('url-bar').textContent = urls[n - 1];
+
+    // timer
+    if (tick) { clearInterval(tick); tick = null; }
+    if (n >= 2 && n <= 4) {
+      secs = n === 2 ? 0 : n === 3 ? 83 : 161;
+      const el = document.getElementById('timer');
+      if (el) {
+        const fmt = s => String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
+        el.textContent = fmt(secs);
+        tick = setInterval(() => { secs++; el.textContent = fmt(secs); }, 1000);
+      }
+    }
+
+    cur = n;
+  }
+
+  function next() { if (cur < 5) go(cur + 1); }
+  function prev() { if (cur > 1) go(cur - 1); }
+
+  function attachFile() {
+    if (fileAttached) return;
+    fileAttached = true;
+    document.getElementById('file-zone-wrap').style.display = 'none';
+    document.getElementById('file-attached').style.display = 'block';
+    const ts = document.getElementById('ts4');
+    const line = document.createElement('div');
+    line.className = 'tl new';
+    line.innerHTML = '<div class="tl-who">You · 14:11 · attached</div><div class="tl-text">📎 validation-protocols-v3.pdf · linked to this moment in transcript</div>';
+    ts.appendChild(line);
+    ts.scrollTop = ts.scrollHeight;
+  }
+
+  // init
+  go(1);
+</script>
+</body>
+</html>
